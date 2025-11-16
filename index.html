@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>GAE - Mapa de espacios de apoyo (UDP)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      background: #f5f5f7;
+      color: #111827;
+    }
+
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: #ffffff;
+    }
+
+    header .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0057b8, #00a650);
+    }
+
+    header h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    header p {
+      font-size: 0.9rem;
+      color: #4b5563;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 280px 1fr 320px;
+      gap: 16px;
+      padding: 16px 24px;
+      height: calc(100vh - 64px);
+    }
+
+    aside, .mapa, .detalle {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+
+    /* FILTROS / LISTA */
+
+    .filtros h2 {
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+
+    .filtros small {
+      display: block;
+      margin-bottom: 12px;
+      color: #6b7280;
+      font-size: 0.8rem;
+    }
+
+    .grupo-filtros {
+      margin-bottom: 16px;
+    }
+
+    .grupo-filtros label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 4px;
+      cursor: pointer;
+    }
+
+    .lista-espacios {
+      margin-top: 12px;
+      border-top: 1px solid #e5e7eb;
+      padding-top: 12px;
+      max-height: calc(100vh - 230px);
+      overflow-y: auto;
+    }
+
+    .item-espacio {
+      padding: 8px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      border: 1px solid transparent;
+    }
+
+    .item-espacio:hover {
+      background: #f3f4ff;
+      transform: translateY(-1px);
+    }
+
+    .item-espacio.activo {
+      border-color: #4f46e5;
+      background: #eef2ff;
+    }
+
+    .item-espacio .categoria {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b7280;
+    }
+
+    .item-espacio .nombre {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .item-espacio .ubicacion {
+      font-size: 0.8rem;
+      color: #6b7280;
+    }
+
+    /* MAPA REAL */
+
+    .mapa {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mapa h2 {
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .mapa small {
+      font-size: 0.8rem;
+      color: #6b7280;
+      margin-bottom: 8px;
+    }
+
+    .mapa-real {
+      position: relative;
+      flex: 1;
+      border-radius: 12px;
+      border: 1px solid #d1d5db;
+      overflow: hidden;
+      background: #000;
+    }
+
+    .mapa-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain; /* Se ve el mapa completo, con calles, etc. */
+      display: block;
+    }
+
+    .pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      background: #ef4444;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+      opacity: 0.9;
+      transition: transform 0.1s, opacity 0.1s, box-shadow 0.1s, background 0.1s;
+      white-space: nowrap;
+    }
+
+    .pin::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -4px;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 5px solid #ef4444;
+    }
+
+    .pin:hover {
+      transform: translate(-50%, -110%);
+      opacity: 1;
+      background: #b91c1c;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    .pin.activo {
+      background: #22c55e;
+    }
+
+    .pin.activo::after {
+      border-top-color: #22c55e;
+    }
+
+    /* DETALLE */
+
+    .detalle h2 {
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+
+    .detalle-vacia {
+      font-size: 0.9rem;
+      color: #6b7280;
+    }
+
+    .detalle-contenido h3 {
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #4f46e5;
+      font-size: 0.75rem;
+      margin-bottom: 6px;
+    }
+
+    .detalle-contenido p {
+      font-size: 0.85rem;
+      margin-bottom: 4px;
+    }
+
+    .detalle-contenido strong {
+      font-weight: 600;
+    }
+
+    .detalle-contenido a {
+      color: #2563eb;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo"></div>
+    <div>
+      <h1>GAE – Mapa de espacios de apoyo UDP</h1>
+      <p>Mapa basado en el plano oficial de la Guía de Estudiantes UDP 2025.</p>
+    </div>
+  </header>
+
+  <main class="app">
+    <!-- Filtros + lista -->
+    <aside class="filtros">
+      <h2>Filtrar espacios</h2>
+      <small>Selecciona una o más categorías.</small>
+
+      <div class="grupo-filtros">
+        <label><input type="checkbox" class="filtro-categoria" value="academico" checked> Apoyo académico</label>
+        <label><input type="checkbox" class="filtro-categoria" value="psicoemocional" checked> Psicoemocional / bienestar</label>
+        <label><input type="checkbox" class="filtro-categoria" value="genero" checked> Género y diversidad</label>
+        <label><input type="checkbox" class="filtro-categoria" value="social" checked> Vida universitaria / social</label>
+        <label><input type="checkbox" class="filtro-categoria" value="deportivo" checked> Deportes y recreación</label>
+        <label><input type="checkbox" class="filtro-categoria" value="legal" checked> Legal / denuncias</label>
+        <label><input type="checkbox" class="filtro-categoria" value="emergencia" checked> Urgencias y emergencias</label>
+      </div>
+
+      <div class="lista-espacios"></div>
+    </aside>
+
+    <!-- Mapa con calles (imagen real) -->
+    <section class="mapa">
+      <h2>Mapa campus UDP (prototipo interactivo)</h2>
+      <small>Usa el mapa oficial de la guía. Los puntos marcan espacios de apoyo; al seleccionar uno se muestra el detalle.</small>
+
+      <div class="mapa-real" id="mapaReal">
+        <!-- IMPORTANTE: cambia "mapa_udp.png" por el nombre del archivo de tu screenshot -->
+        <img src="mapa_udp.png" alt="Mapa UDP" class="mapa-img" />
+
+        <!-- PINS: ajusta top/left (%) para que coincidan con el lugar real en tu imagen -->
+
+        <!-- Ejemplo FIC -->
+        <button class="pin" data-edificio="fic" style="top: 55%; left: 45%;">
+          FIC
+        </button>
+
+        <!-- Ejemplo Biblioteca -->
+        <button class="pin" data-edificio="biblioteca" style="top: 50%; left: 60%;">
+          Biblioteca
+        </button>
+
+        <!-- Ejemplo DAE / Bienestar -->
+        <button class="pin" data-edificio="dae" style="top: 40%; left: 65%;">
+          DAE / Bienestar
+        </button>
+
+        <!-- Ejemplo Gimnasio -->
+        <button class="pin" data-edificio="gimnasio" style="top: 70%; left: 35%;">
+          Gimnasio
+        </button>
+      </div>
+    </section>
+
+    <!-- Detalle del espacio -->
+    <section class="detalle">
+      <h2>Detalle del espacio seleccionado</h2>
+      <div class="detalle-vacia">
+        Selecciona un espacio en la lista o en el mapa para ver su descripción, ubicación y datos de contacto.
+      </div>
+      <div class="detalle-contenido" style="display:none;"></div>
+    </section>
+  </main>
+
+  <script>
+    // Datos de ejemplo — AJUSTA nombres, edificios y descripciones según la Guía 2025 y tus tablas.
+    const espaciosApoyo = [
+      {
+        id: "caae",
+        nombre: "CAAE – Centro de Acompañamiento Académico Estudiantil",
+        categoria: "academico",
+        edificio: "fic",
+        ubicacion: "FIC, 2º piso",
+        descripcion: "Apoyo en estrategias de estudio, organización del tiempo y tutorías académicas.",
+        horario: "Lunes a viernes, 9:00–18:00",
+        contacto: "caae@udp.cl",
+        enlace: ""
+      },
+      {
+        id: "caie",
+        nombre: "CAIE – Centro de Apoyo e Inclusión Educativa",
+        categoria: "psicoemocional",
+        edificio: "dae",
+        ubicacion: "Edificio DAE, 3º piso",
+        descripcion: "Apoyo psicoemocional, inclusión, derivaciones y acompañamiento en situaciones complejas.",
+        horario: "Lunes a viernes, 9:00–17:00",
+        contacto: "caie@udp.cl",
+        enlace: ""
+      },
+      {
+        id: "cmei",
+        nombre: "CMEI – Centro de Mujeres de la Escuela de Ingeniería",
+        categoria: "genero",
+        edificio: "fic",
+        ubicacion: "FIC, 3º piso (espacio CMEI)",
+        descripcion: "Espacio de acompañamiento para mujeres en ingeniería, actividades, talleres y red de apoyo.",
+        horario: "Según calendario de actividades",
+        contacto: "Instagram @cmei_fic",
+        enlace: "https://www.instagram.com/cmei_fic"
+      },
+      {
+        id: "centro_estudiantes",
+        nombre: "Centro de Estudiantes de Ingeniería",
+        categoria: "social",
+        edificio: "fic",
+        ubicacion: "FIC, 1º piso",
+        descripcion: "Representación estudiantil, coordinación de actividades y orientación sobre trámites académicos.",
+        horario: "Horarios variables",
+        contacto: "Instagram CEI",
+        enlace: ""
+      },
+      {
+        id: "bienestar_deportivo",
+        nombre: "Gimnasio y espacios deportivos UDP",
+        categoria: "deportivo",
+        edificio: "gimnasio",
+        ubicacion: "Zona de gimnasio y multicancha",
+        descripcion: "Actividades deportivas, recreación y bienestar físico para estudiantes.",
+        horario: "Según programación DAE",
+        contacto: "daedeportes@udp.cl",
+        enlace: ""
+      },
+      {
+        id: "oficina_genero",
+        nombre: "Unidad de Género / Canales de denuncia",
+        categoria: "legal",
+        edificio: "dae",
+        ubicacion: "Edificio DAE",
+        descripcion: "Atención de casos de violencia de género, acompañamiento y canales de denuncia institucionales.",
+        horario: "Lunes a viernes, 9:00–17:00",
+        contacto: "genero@udp.cl",
+        enlace: ""
+      },
+      {
+        id: "emergencias",
+        nombre: "Urgencias y emergencias UDP",
+        categoria: "emergencia",
+        edificio: "biblioteca",
+        ubicacion: "Números de contacto y protocolo",
+        descripcion: "Tabla resumen con pasos a seguir y contactos clave ante emergencias dentro y fuera del campus.",
+        horario: "Disponible 24/7 (teléfonos de emergencia)",
+        contacto: "Emergencias UDP, SAMU 131, Mutual, etc.",
+        enlace: ""
+      }
+    ];
+
+    const listaEspacios = document.querySelector(".lista-espacios");
+    const filtrosCategoria = document.querySelectorAll(".filtro-categoria");
+    const pins = document.querySelectorAll(".pin");
+    const detalleVacio = document.querySelector(".detalle-vacia");
+    const detalleContenido = document.querySelector(".detalle-contenido");
+
+    function obtenerCategoriasSeleccionadas() {
+      return Array.from(filtrosCategoria)
+        .filter(chk => chk.checked)
+        .map(chk => chk.value);
+    }
+
+    function renderizarLista() {
+      const categorias = obtenerCategoriasSeleccionadas();
+      listaEspacios.innerHTML = "";
+
+      const filtrados = espaciosApoyo.filter(e => categorias.includes(e.categoria));
+
+      if (filtrados.length === 0) {
+        listaEspacios.innerHTML = "<p style='font-size:0.85rem;color:#6b7280;'>No hay espacios para las categorías seleccionadas.</p>";
+        limpiarSeleccion();
+        return;
+      }
+
+      filtrados.forEach(espacio => {
+        const div = document.createElement("div");
+        div.className = "item-espacio";
+        div.dataset.id = espacio.id;
+        div.dataset.edificio = espacio.edificio;
+        div.innerHTML = `
+          <div class="categoria">${espacio.categoria.toUpperCase()}</div>
+          <div class="nombre">${espacio.nombre}</div>
+          <div class="ubicacion">${espacio.ubicacion}</div>
+        `;
+        div.addEventListener("click", () => seleccionarEspacio(espacio.id));
+        listaEspacios.appendChild(div);
+      });
+
+      limpiarSeleccion(false);
+    }
+
+    function limpiarSeleccion(quitarDetalle = true) {
+      document.querySelectorAll(".item-espacio").forEach(el => el.classList.remove("activo"));
+      pins.forEach(p => p.classList.remove("activo"));
+
+      if (quitarDetalle) {
+        detalleVacio.style.display = "block";
+        detalleContenido.style.display = "none";
+      }
+    }
+
+    function seleccionarEspacio(id) {
+      const espacio = espaciosApoyo.find(e => e.id === id);
+      if (!espacio) return;
+
+      // resaltar en lista
+      document.querySelectorAll(".item-espacio").forEach(el => {
+        el.classList.toggle("activo", el.dataset.id === id);
+      });
+
+      // resaltar pin
+      pins.forEach(p => {
+        p.classList.toggle("activo", p.dataset.edificio === espacio.edificio);
+      });
+
+      // mostrar detalle
+      detalleVacio.style.display = "none";
+      detalleContenido.style.display = "block";
+      detalleContenido.innerHTML = `
+        <span class="chip">${espacio.categoria.toUpperCase()}</span>
+        <h3>${espacio.nombre}</h3>
+        <p><strong>Ubicación:</strong> ${espacio.ubicacion}</p>
+        <p><strong>Descripción:</strong> ${espacio.descripcion}</p>
+        <p><strong>Horario:</strong> ${espacio.horario}</p>
+        <p><strong>Contacto:</strong> ${espacio.contacto}</p>
+        ${espacio.enlace ? `<p><strong>Más info:</strong> <a href="${espacio.enlace}" target="_blank" rel="noopener">Ver enlace</a></p>` : ""}
+      `;
+    }
+
+    // También permitir clic directo en el mapa (pin)
+    pins.forEach(pin => {
+      pin.addEventListener("click", () => {
+        const edificio = pin.dataset.edificio;
+        const espacio = espaciosApoyo.find(e => e.edificio === edificio);
+        if (espacio) {
+          seleccionarEspacio(espacio.id);
+        }
+      });
+    });
+
+    filtrosCategoria.forEach(chk => {
+      chk.addEventListener("change", renderizarLista);
+    });
+
+    // Render inicial
+    renderizarLista();
+  </script>
+</body>
+</html>
